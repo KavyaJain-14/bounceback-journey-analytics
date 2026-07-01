@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sponsor Bounceback Journey — Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#0E1526;
+    --navy-2:#161F38;
+    --bg:#F2F3F8;
+    --card:#FFFFFF;
+    --border:#E5E7F0;
+    --text:#181C2E;
+    --text-2:#666C85;
+    --text-3:#9498AC;
+    --offline:#EE6C2E;      /* World Vision brand orange */
+    --offline-soft:#FBDCC7;
+    --online:#1D8FA6;       /* complementary teal-blue for digital/online */
+    --online-soft:#CCE7ED;
+    --gold:#F2A73B;
+    --blue:#3E5FCB;
+    --wv-orange:#EE6C2E;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{ display:flex; min-height:100vh; }
+
+  /* ---------------- SIDEBAR ---------------- */
+  .sidebar{
+    width:230px; flex-shrink:0;
+    background:linear-gradient(190deg,var(--navy) 0%, var(--navy-2) 100%);
+    color:#fff;
+    padding:22px 18px;
+    display:flex; flex-direction:column; gap:26px;
+  }
+
+  /* World Vision–style wordmark (built in CSS, not the trademarked artwork) */
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand-mark{
+    width:34px; height:34px; border-radius:6px;
+    background:var(--wv-orange);
+    display:flex; align-items:center; justify-content:center;
+    position:relative; flex-shrink:0;
+  }
+  .brand-mark svg{ width:18px; height:18px; }
+  .brand-text{ font-family:'Sora',sans-serif; font-weight:700; font-size:14.5px; line-height:1.25; color:#fff; }
+  .brand-text b{ color:var(--wv-orange); }
+  .brand-text span{ display:block; font-family:'Inter',sans-serif; font-weight:500; font-size:10px; color:#8A90AC; letter-spacing:.03em; margin-top:2px; }
+
+  .nav-label{ font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#6E7492; font-weight:600; margin-bottom:2px; }
+  .nav-list{ list-style:none; display:flex; flex-direction:column; gap:2px; }
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 10px; border-radius:8px; font-size:13px; font-weight:500;
+    color:#C4C8DE; cursor:pointer; transition:background .15s; user-select:none;
+  }
+  .nav-item svg{ width:15px; height:15px; opacity:.8; flex-shrink:0; }
+  .nav-item:hover{ background:rgba(255,255,255,.06); }
+  .nav-item.active{ background:rgba(238,108,46,.20); color:#fff; }
+  .nav-item.active svg{ opacity:1; }
+
+  .filter-block{ border-top:1px solid rgba(255,255,255,.09); padding-top:16px; display:flex; flex-direction:column; gap:10px;}
+  .chip-row{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{
+    font-size:11.5px; font-weight:600; padding:6px 10px; border-radius:20px;
+    background:rgba(255,255,255,.06); color:#C4C8DE; cursor:pointer;
+    border:1px solid rgba(255,255,255,.08); transition:all .15s; user-select:none;
+  }
+  .chip:hover{ background:rgba(255,255,255,.12); }
+  .chip.on{ background:var(--online); color:#06231D; border-color:var(--online); }
+  .chip.on.offline-chip{ background:var(--offline); color:#3A0F02; border-color:var(--offline);}
+
+  .sidebar-foot{ margin-top:auto; font-size:10.5px; color:#5A6086; line-height:1.5; }
+
+  /* ---------------- MAIN ---------------- */
+  .main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 26px; border-bottom:1px solid var(--border); background:var(--card);
+  }
+  .topbar-left{ display:flex; align-items:center; gap:14px; }
+  .topbar-logo{ display:flex; align-items:center; gap:8px; padding-right:14px; border-right:1px solid var(--border); }
+  .topbar-logo-mark{ width:26px; height:26px; border-radius:6px; background:var(--wv-orange); display:flex; align-items:center; justify-content:center; }
+  .topbar-logo-mark svg{ width:14px; height:14px; }
+  .topbar-logo-text{ font-family:'Sora',sans-serif; font-weight:800; font-size:13.5px; color:var(--text); letter-spacing:-.01em; }
+  .topbar-logo-text span{ color:var(--wv-orange); }
+  .topbar h1{ font-family:'Sora',sans-serif; font-size:17px; font-weight:700; }
+  .topbar p{ font-size:12px; color:var(--text-2); margin-top:2px; }
+  .refresh{ font-size:11px; color:var(--text-3); display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .dot{ width:7px; height:7px; border-radius:50%; background:var(--online); box-shadow:0 0 0 3px var(--online-soft); }
+
+  .content{ padding:22px 26px 90px; flex:1; }
+  .page{ display:none; animation:fade .25s ease; }
+  .page.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
+
+  .section-title{ font-family:'Sora',sans-serif; font-size:13.5px; font-weight:700; margin:26px 0 12px; display:flex; align-items:center; gap:8px; color:var(--text); }
+  .section-title .bar{ width:3px; height:14px; background:var(--wv-orange); border-radius:2px; }
+  .section-title:first-child{ margin-top:0; }
+
+  /* KPI cards */
+  .kpi-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:14px; }
+  .kpi{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 16px 14px;
+  }
+  .kpi-label{ font-size:11px; color:var(--text-2); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .kpi-value{ font-family:'IBM Plex Mono',monospace; font-size:23px; font-weight:600; margin-top:8px; color:var(--text); }
+  .kpi-delta{ font-size:11px; margin-top:6px; font-weight:600; display:flex; align-items:center; gap:4px; }
+  .kpi-delta.up{ color:#1D8F5E; }
+  .kpi-delta.down{ color:var(--offline); }
+  .kpi-delta.flat{ color:var(--text-3); }
+
+  /* Grid of chart cards */
+  .grid2{ display:grid; grid-template-columns:1.3fr 1fr; gap:14px; }
+  .grid3{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 18px 10px;
+  }
+  .card-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:10px; }
+  .card-title{ font-size:13px; font-weight:700; }
+  .card-sub{ font-size:10.5px; color:var(--text-3); white-space:nowrap; }
+  .chart-wrap{ position:relative; width:100%; }
+  .chart-wrap.h240{ height:240px; }
+  .chart-wrap.h200{ height:200px; }
+  .chart-wrap.h280{ height:280px; }
+
+  .legend-inline{ display:flex; gap:14px; font-size:11px; color:var(--text-2); margin-top:6px; padding-bottom:10px;}
+  .legend-inline span{ display:inline-flex; align-items:center; gap:5px;}
+  .sw{ width:9px; height:9px; border-radius:3px; display:inline-block;}
+
+  .callout{
+    background:linear-gradient(90deg, #FFF3EA, #FFFFFF);
+    border:1px solid #F6D9C0; border-left:3px solid var(--wv-orange);
+    border-radius:8px; padding:11px 14px; font-size:12px; color:#5B3A1E; margin-top:14px;
+    line-height:1.5;
+  }
+  .callout b{ color:#3A230C; }
+
+  table.data-table{ width:100%; border-collapse:collapse; font-size:12px; margin-top:4px;}
+  table.data-table th{ text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--text-3); font-weight:600; padding:8px 8px; border-bottom:1px solid var(--border);}
+  table.data-table td{ padding:8px 8px; border-bottom:1px solid #F0F1F6; color:var(--text);}
+  table.data-table tr:last-child td{ border-bottom:none; }
+  .pill{ font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:20px; }
+  .pill.hi{ background:var(--online-soft); color:#0F5A68; }
+  .pill.mid{ background:#FFEED9; color:#8A5A00; }
+  .pill.lo{ background:var(--offline-soft); color:#9C3413; }
+
+  .empty-state{ font-size:12px; color:var(--text-3); padding:30px 0; text-align:center; }
+
+  /* bottom page-tab strip (Power BI signature) */
+  .page-tabs{
+    position:fixed; left:230px; right:0; bottom:0;
+    background:#1A2140; border-top:1px solid #2A335A;
+    display:flex; align-items:center; gap:2px; padding:0 14px; height:38px; z-index:10;
+  }
+  .page-tab{
+    color:#9AA0C2; font-size:12px; font-weight:600; padding:0 16px; height:100%;
+    display:flex; align-items:center; cursor:pointer; border-top:2px solid transparent; user-select:none;
+  }
+  .page-tab:hover{ color:#fff; }
+  .page-tab.active{ color:#fff; border-top-color:var(--wv-orange); background:rgba(255,255,255,.04); }
+
+  @media (max-width: 1180px){
+    .kpi-grid{ grid-template-columns:repeat(3,1fr); }
+    .grid2, .grid3{ grid-template-columns:1fr; }
+  }
+  @media (max-width: 760px){
+    .sidebar{ display:none; }
+    .page-tabs{ left:0; overflow-x:auto; }
+    .kpi-grid{ grid-template-columns:1fr 1fr; }
+    .topbar-logo{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L14.2 9 L21.5 9.3 L15.7 13.9 L17.8 21 L12 16.6 L6.2 21 L8.3 13.9 L2.5 9.3 L9.8 9 Z" fill="#fff"/></svg>
+      </div>
+      <div class="brand-text"><b>World Vision</b> Australia
+        <span>Bounceback Analytics · Sponsor Re-engagement</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="nav-label">Report Pages</div>
+      <ul class="nav-list" id="navList">
+        <li class="nav-item active" data-page="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          Overview
+        </li>
+        <li class="nav-item" data-page="journey">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+          Journey Funnel
+        </li>
+        <li class="nav-item" data-page="stream">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M10.5 9.5 13.5 14.5"/></svg>
+          Stream &amp; Segment
+        </li>
+        <li class="nav-item" data-page="roi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+          Cost &amp; Engagement
+        </li>
+      </ul>
+    </div>
+
+    <div class="filter-block">
+      <div class="nav-label">Stream Filter</div>
+      <div class="chip-row" id="streamChips">
+        <div class="chip on" data-stream="all">All</div>
+        <div class="chip" data-stream="Offline">Offline</div>
+        <div class="chip" data-stream="Online">Online</div>
+      </div>
+      <div class="nav-label" style="margin-top:6px;">Campaign</div>
+      <div class="chip-row" id="campaignChips">
+        <div class="chip on" data-camp="all">All</div>
+        <div class="chip" data-camp="Birthday">Birthday</div>
+        <div class="chip" data-camp="Education">Education</div>
+        <div class="chip" data-camp="Christmas">Christmas</div>
+      </div>
+    </div>
+
+    <div class="sidebar-foot">
+      Data: FY24 synthetic sample<br>
+      Model: 6 sources → 1 master view<br>
+      Built in SQL + Power BI (recreated in HTML/JS for GitHub)
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo">
+          <div class="topbar-logo-mark">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L14.2 9 L21.5 9.3 L15.7 13.9 L17.8 21 L12 16.6 L6.2 21 L8.3 13.9 L2.5 9.3 L9.8 9 Z" fill="#fff"/></svg>
+          </div>
+          <div class="topbar-logo-text">World <span>Vision</span></div>
+        </div>
+        <div>
+          <h1>Sponsor Bounceback — Journey Optimisation</h1>
+          <p>Child-sponsorship re-engagement program · Offline vs online stream performance</p>
+        </div>
+      </div>
+      <div class="refresh"><span class="dot"></span>Sample data · Last refreshed 30 Jun 2024</div>
+    </div>
+
+    <div class="content">
+
+      <!-- ================= PAGE 1: OVERVIEW ================= -->
+      <section class="page active" id="page-overview">
+        <div class="section-title"><span class="bar"></span>Program Headlines</div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="section-title"><span class="bar"></span>Revenue Trend &amp; Stream Mix</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Monthly Response Revenue</span><span class="card-sub">FY24, both streams</span></div>
+            <div class="chart-wrap h240"><canvas id="chartTrend"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Volume by Stream</span><span class="card-sub">Supporters targeted</span></div>
+            <div class="chart-wrap h240"><canvas id="chartStreamMix"></canvas></div>
+            <div class="legend-inline">
+              <span><i class="sw" style="background:var(--offline)"></i>Offline</span>
+              <span><i class="sw" style="background:var(--online)"></i>Online</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <b>Read:</b> Online is the smaller stream by volume but converts at roughly <b>1.4×</b> the offline response rate and responds <b>~3× faster</b> — see the Stream &amp; Segment page for the full comparison.
+        </div>
+      </section>
+
+      <!-- ================= PAGE 2: JOURNEY FUNNEL ================= -->
+      <section class="page" id="page-journey">
+        <div class="section-title"><span class="bar"></span>Offline Journey — DM → EDM1 → EDM2 → SMS</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Cumulative Response by Touchpoint</span><span class="card-sub">% of supporters targeted who had responded by this stage</span></div>
+            <div class="chart-wrap h280"><canvas id="chartFunnelOffline"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Incremental Lift per Touch</span><span class="card-sub">New responses this touch contributed</span></div>
+            <div class="chart-wrap h280"><canvas id="chartLiftOffline"></canvas></div>
+          </div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>Online Journey — EDM1 → EDM2 → EDM3A/3B</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Cumulative Response by Touchpoint</span><span class="card-sub">% of supporters targeted who had responded by this stage</span></div>
+            <div class="chart-wrap h280"><canvas id="chartFunnelOnline"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Incremental Lift per Touch</span><span class="card-sub">New responses this touch contributed</span></div>
+            <div class="chart-wrap h280"><canvas id="chartLiftOnline"></canvas></div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <b>Read:</b> On the offline path, the first DM drives the majority of total response — each subsequent reminder adds a shrinking but still positive increment, meaning the sequence is worth keeping but the 3rd/4th touch could move to a cheaper channel. On the online path, EDM1 alone accounts for over half of all online responses.
+        </div>
+      </section>
+
+      <!-- ================= PAGE 3: STREAM & SEGMENT ================= -->
+      <section class="page" id="page-stream">
+        <div class="section-title"><span class="bar"></span>Online vs Offline — Head to Head</div>
+        <div class="grid3" id="streamCompareCards"></div>
+
+        <div class="section-title"><span class="bar"></span>Response Rate by Warmth Segment</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Segment Performance</span><span class="card-sub">Historical responsiveness tier</span></div>
+            <div class="chart-wrap h280"><canvas id="chartSegment"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Ask Amount vs Outcome</span><span class="card-sub">Dollar-handle ask tier performance</span></div>
+            <div class="chart-wrap h280"><canvas id="chartAsk"></canvas></div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <b>Read:</b> Response rate falls as the ask amount rises, but average realised gift rises faster — Ask Tier B produces the best total revenue per supporter asked, suggesting Tier C is over-asking a meaningful slice of the file.
+        </div>
+      </section>
+
+      <!-- ================= PAGE 4: COST & ENGAGEMENT ================= -->
+      <section class="page" id="page-roi">
+        <div class="section-title"><span class="bar"></span>Cost-to-Serve &amp; Simple ROI</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Estimated Cost per Response</span><span class="card-sub">Illustrative unit costs: DM print/postage vs email send</span></div>
+            <div class="chart-wrap h240"><canvas id="chartCost"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Cost-Benefit Summary</span><span class="card-sub">Revenue vs estimated comm cost by stream</span></div>
+            <table class="data-table" id="roiTable"></table>
+          </div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>Engagement Signals &amp; Response Uplift</div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span class="card-title">Portal Registration Uplift</span><span class="card-sub">Response rate: registered vs not</span></div>
+            <div class="chart-wrap h200"><canvas id="chartPortal"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">Sponsor↔Child eLetter Uplift</span><span class="card-sub">Response rate: engaged vs not</span></div>
+            <div class="chart-wrap h200"><canvas id="chartLetter"></canvas></div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <b>Read:</b> Both self-service portal registration and sponsor↔child eLetter activity are strong positive signals — supporters who engage with either channel respond at roughly <b>1.8–2×</b> the base rate, making them good candidates for a lighter-touch, lower-cost journey.
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- Power BI style bottom page-tab strip -->
+<div class="page-tabs" id="pageTabs">
+  <div class="page-tab active" data-page="overview">Overview</div>
+  <div class="page-tab" data-page="journey">Journey Funnel</div>
+  <div class="page-tab" data-page="stream">Stream &amp; Segment</div>
+  <div class="page-tab" data-page="roi">Cost &amp; Engagement</div>
+</div>
+
+<script>
+/* ============================================================
+   MOCK DATA — synthetic, but internally consistent, numbers
+   standing in for the SQL query outputs in bounceback_analysis.sql
+   ============================================================ */
+const DATA = {
+  /* Single source of truth: targeted volume, response rate, avg gift, avg
+     ask and avg days-to-respond for every Stream × Campaign combination.
+     Birthday runs 4×/year so it carries the most volume; Christmas is a
+     single, higher-response seasonal wave; Education sits in between with
+     a larger ask. Every other total on the dashboard (stream totals,
+     overall totals, the campaign filter) is derived from this at load
+     time, so the numbers always stay consistent with each other. */
+  matrix: {
+    Offline: {
+      Birthday:  { targeted:18876, rate:18.0, avgGift:34, ask:25, days:9.6 },
+      Education: { targeted:10296, rate:17.5, avgGift:62, ask:55, days:9.9 },
+      Christmas: { targeted:5148,  rate:26.0, avgGift:48, ask:40, days:7.8 }
+    },
+    Online: {
+      Birthday:  { targeted:9724, rate:25.0, avgGift:31, ask:25, days:3.3 },
+      Education: { targeted:5304, rate:24.0, avgGift:58, ask:55, days:3.4 },
+      Christmas: { targeted:2652, rate:34.0, avgGift:46, ask:40, days:2.4 }
+    }
+  },
+  /* Illustrative fixed communication costs per stream (used on the Cost
+     & Engagement page only — not campaign-filtered). */
+  streamCost: { Offline: 29172, Online: 935 },
+  trend: {
+    labels:['Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'],
+    values:[28000,31000,64000,26000,24000,71000,22000,58000,33000,25000,60000,56627]
+  },
+  funnelOffline: { labels:['DM','EDM1','EDM2','SMS'], cumulative:[8.6,13.5,17.3,19.2] },
+  funnelOnline:  { labels:['EDM1','EDM2','EDM3A/3B'], cumulative:[13.7,22.5,26.4] },
+  segments: [
+    {name:'Very Hot (Mid-High)', rate:34.2, revenue:112400},
+    {name:'Hot (Low-Mid)',        rate:27.1, revenue:96300},
+    {name:'Warm (Cost Recovery)', rate:19.4, revenue:88750},
+    {name:'New to Program',        rate:22.0, revenue:41200},
+    {name:'Cold (Returned Card)',  rate:12.3, revenue:54980},
+    {name:'Very Cold (Non-resp.)', rate:6.1,  revenue:20997}
+  ],
+  askTiers: [
+    {name:'Ask A (~$20)', rate:24.1, avgGift:21.60, revenue:96200},
+    {name:'Ask B (~$35)', rate:19.3, avgGift:41.30, revenue:214900},
+    {name:'Ask C (~$45+)', rate:13.8, avgGift:58.40, revenue:187527}
+  ],
+  portal:  [ {label:'Not Registered', rate:16.8}, {label:'Registered', rate:29.4} ],
+  letter:  [ {label:'Not Engaged', rate:16.1}, {label:'eLetter Engaged', rate:33.0} ]
+};
+
+const palette = {
+  offline:'#EE6C2E', offlineSoft:'#F8C4A2',
+  online:'#1D8FA6',  onlineSoft:'#9FCFDA',
+  gold:'#F2A73B', blue:'#3E5FCB',
+  grid:'#EDEEF4', text:'#666C85'
+};
+
+let activeStream = 'all';
+let activeCampaign = 'all';
+const charts = {};
+
+const STREAM_NAMES = ['Offline','Online'];
+const CAMPAIGN_NAMES = ['Birthday','Education','Christmas'];
+
+/* Aggregates the matrix across whichever streams/campaigns are selected.
+   stream/camp accept 'all' or an exact name. This is what makes both the
+   Stream chips and the Campaign chips actually filter the KPI cards. */
+function aggregate(stream, camp){
+  const streams = stream === 'all' ? STREAM_NAMES : [stream];
+  const camps   = camp === 'all' ? CAMPAIGN_NAMES : [camp];
+  let targeted = 0, responses = 0, revenue = 0, askWeighted = 0, daysWeighted = 0;
+  streams.forEach(s => {
+    camps.forEach(c => {
+      const cell = DATA.matrix[s][c];
+      const resp = Math.round(cell.targeted * cell.rate / 100);
+      targeted    += cell.targeted;
+      responses   += resp;
+      revenue     += resp * cell.avgGift;
+      askWeighted += cell.targeted * cell.ask;
+      daysWeighted+= cell.targeted * cell.days;
+    });
+  });
+  return {
+    targeted, responses, revenue,
+    avgGift: responses ? revenue / responses : 0,
+    avgAsk: targeted ? askWeighted / targeted : 0,
+    days: targeted ? daysWeighted / targeted : 0
+  };
+}
+
+/* Full (campaign-unfiltered) totals per stream + overall — used by the
+   charts/tables on the other report pages that aren't tied to the
+   Campaign chip. */
+DATA.streams = {
+  Offline: Object.assign(aggregate('Offline','all'), { cost: DATA.streamCost.Offline }),
+  Online:  Object.assign(aggregate('Online','all'),  { cost: DATA.streamCost.Online  })
+};
+DATA.streams.Offline.costPerResp = DATA.streams.Offline.cost / DATA.streams.Offline.responses;
+DATA.streams.Online.costPerResp  = DATA.streams.Online.cost  / DATA.streams.Online.responses;
+DATA.overall = aggregate('all','all');
+
+/* Guard every chart build so one failure never blocks the rest of the
+   dashboard from rendering (this was the root cause of the earlier
+   "lot of errors" — a mixed bar/line chart was missing its base `type`,
+   which threw and stopped every chart queued after it). */
+function safe(label, fn){
+  try { return fn(); }
+  catch(err){ console.error('[dashboard] failed to build: ' + label, err); return null; }
+}
+
+/* ============================================================
+   NAVIGATION — sidebar nav + bottom page tabs both drive page state
+   ============================================================ */
+function setPage(name){
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === name));
+  document.querySelectorAll('.page-tab').forEach(t => t.classList.toggle('active', t.dataset.page === name));
+  requestAnimationFrame(() => Object.values(charts).forEach(c => c && c.resize && c.resize()));
+}
+document.querySelectorAll('.nav-item, .page-tab').forEach(el => el.addEventListener('click', () => setPage(el.dataset.page)));
+
+/* ============================================================
+   FILTER CHIPS (stream / campaign) — cross-filters the KPI cards
+   ============================================================ */
+document.getElementById('streamChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip'); if(!chip) return;
+  document.querySelectorAll('#streamChips .chip').forEach(c => c.classList.remove('on','offline-chip'));
+  chip.classList.add('on');
+  if(chip.dataset.stream === 'Offline') chip.classList.add('offline-chip');
+  activeStream = chip.dataset.stream;
+  renderKpis();
+  updateStreamMix();
+});
+document.getElementById('campaignChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip'); if(!chip) return;
+  document.querySelectorAll('#campaignChips .chip').forEach(c => c.classList.remove('on'));
+  chip.classList.add('on');
+  activeCampaign = chip.dataset.camp;
+  renderKpis();
+  updateStreamMix();
+});
+
+/* ============================================================
+   KPI CARDS
+   ============================================================ */
+function renderKpis(){
+  const base = aggregate(activeStream, activeCampaign);
+  const rate = base.targeted ? (100 * base.responses / base.targeted).toFixed(1) : '0.0';
+  const upliftNum = base.avgAsk ? ((base.avgGift - base.avgAsk) / base.avgAsk) * 100 : 0;
+  const uplift = upliftNum.toFixed(1);
+
+  const streamNote = activeStream === 'all' ? 'blended' : activeStream === 'Online' ? 'fastest stream' : 'slower, higher reach';
+  const campNote = activeCampaign === 'all' ? '' : ' · ' + activeCampaign;
+
+  const cards = [
+    { label:'Supporters Targeted', value: base.targeted.toLocaleString(), delta:'FY24 cycles' + campNote, cls:'flat' },
+    { label:'Response Rate', value: rate + '%', delta: (activeStream==='Online' ? 'above offline rate' : activeStream==='Offline' ? 'baseline stream' : 'vs 18.0% prior FY') + campNote, cls: activeStream==='Online' ? 'up' : 'flat' },
+    { label:'Total Revenue', value: '$' + Math.round(base.revenue).toLocaleString(), delta:'from bounceback gifts', cls:'flat' },
+    { label:'Avg Gift vs Ask', value:'$' + base.avgGift.toFixed(2), delta: uplift + '% above avg ask', cls: upliftNum > 0 ? 'up' : 'down' },
+    { label:'Avg Days to Respond', value: base.days.toFixed(1) + ' days', delta: streamNote, cls:'flat' },
+  ];
+  document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+    <div class="kpi">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value">${c.value}</div>
+      <div class="kpi-delta ${c.cls}">${c.delta}</div>
+    </div>`).join('');
+}
+
+/* ============================================================
+   CHART DEFAULTS
+   ============================================================ */
+function applyChartDefaults(){
+  if(typeof Chart === 'undefined'){
+    document.querySelectorAll('.chart-wrap').forEach(w => {
+      w.innerHTML = '<div class="empty-state">Chart library did not load — check your internet connection to cdnjs.cloudflare.com.</div>';
+    });
+    return false;
+  }
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = palette.text;
+  Chart.defaults.plugins.legend.display = false;
+  return true;
+}
+
+/* ============================================================
+   CHART BUILDERS
+   ============================================================ */
+function buildTrend(){
+  return new Chart(document.getElementById('chartTrend'), {
+    type:'line',
+    data:{ labels:DATA.trend.labels, datasets:[{
+      data:DATA.trend.values, borderColor:palette.gold, backgroundColor:'rgba(242,167,59,.14)',
+      fill:true, tension:.35, pointRadius:3, pointBackgroundColor:palette.gold, borderWidth:2
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ grid:{color:palette.grid}, ticks:{callback:v=>'$'+(v/1000)+'k'} }, x:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => '$'+ctx.parsed.y.toLocaleString() } } }
+    }
+  });
+}
+
+function streamMixValues(){
+  // Reflects the current Stream + Campaign filter selection.
+  if (activeStream !== 'all') {
+    return [ activeStream === 'Offline' ? aggregate('Offline', activeCampaign).targeted : 0,
+             activeStream === 'Online'  ? aggregate('Online', activeCampaign).targeted  : 0 ];
+  }
+  return [ aggregate('Offline', activeCampaign).targeted, aggregate('Online', activeCampaign).targeted ];
+}
+
+function buildStreamMix(){
+  return new Chart(document.getElementById('chartStreamMix'), {
+    type:'doughnut',
+    data:{ labels:['Offline','Online'],
+      datasets:[{ data:streamMixValues(),
+        backgroundColor:[palette.offline, palette.online], borderWidth:0, cutout:'68%' }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ tooltip:{ callbacks:{ label: ctx => ctx.label+': '+ctx.parsed.toLocaleString() } } } }
+  });
+}
+
+function updateStreamMix(){
+  if (!charts.mix) return;
+  charts.mix.data.datasets[0].data = streamMixValues();
+  charts.mix.update();
+}
+
+function buildFunnel(canvasId, labels, cumulative, color){
+  return new Chart(document.getElementById(canvasId), {
+    type:'bar',
+    data:{ labels, datasets:[{ data:cumulative, backgroundColor:color, borderRadius:5, barThickness:34 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      scales:{ x:{ grid:{color:palette.grid}, ticks:{callback:v=>v+'%'}, suggestedMax: Math.max(...cumulative)+6 }, y:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => 'Cumulative response: '+ctx.parsed.x+'%' } } } }
+  });
+}
+
+function toIncremental(cumulative){
+  return cumulative.map((v,i)=> i===0 ? v : +(v - cumulative[i-1]).toFixed(1));
+}
+
+function buildLift(canvasId, labels, cumulative, color){
+  const inc = toIncremental(cumulative);
+  return new Chart(document.getElementById(canvasId), {
+    type:'bar',
+    data:{ labels, datasets:[{ data:inc, backgroundColor:color, borderRadius:5, barThickness:34 }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ grid:{color:palette.grid}, ticks:{callback:v=>v+'%'} }, x:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => '+'+ctx.parsed.y+'% new responses' } } } }
+  });
+}
+
+function buildSegment(){
+  const s = DATA.segments;
+  return new Chart(document.getElementById('chartSegment'), {
+    type:'bar',
+    data:{ labels:s.map(x=>x.name), datasets:[{ data:s.map(x=>x.rate),
+      backgroundColor: s.map(x=> x.rate>25 ? palette.online : x.rate>14 ? palette.gold : palette.offline), borderRadius:5 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      scales:{ x:{ grid:{color:palette.grid}, ticks:{callback:v=>v+'%'} }, y:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => ctx.parsed.x+'% response rate' } } } }
+  });
+}
+
+function buildAsk(){
+  const a = DATA.askTiers;
+  return new Chart(document.getElementById('chartAsk'), {
+    type:'bar', /* base type required — datasets below override with 'line' where needed */
+    data:{ labels:a.map(x=>x.name),
+      datasets:[
+        { type:'bar', label:'Response Rate %', data:a.map(x=>x.rate), backgroundColor:palette.blue, borderRadius:5, yAxisID:'y', order:2 },
+        { type:'line', label:'Avg Realised Gift $', data:a.map(x=>x.avgGift), borderColor:palette.gold, backgroundColor:palette.gold, tension:.3, yAxisID:'y1', pointRadius:4, borderWidth:2, order:1 }
+      ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{
+        y:{ position:'left', grid:{color:palette.grid}, ticks:{callback:v=>v+'%'}, title:{display:true,text:'Response Rate'} },
+        y1:{ position:'right', grid:{display:false}, ticks:{callback:v=>'$'+v}, title:{display:true,text:'Avg Gift'} },
+        x:{ grid:{display:false} }
+      },
+      plugins:{ legend:{ display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10} } } }
+  });
+}
+
+function buildCost(){
+  return new Chart(document.getElementById('chartCost'), {
+    type:'bar',
+    data:{ labels:['Offline','Online'],
+      datasets:[{ data:[DATA.streams.Offline.costPerResp, DATA.streams.Online.costPerResp],
+        backgroundColor:[palette.offline, palette.online], borderRadius:6, barThickness:60 }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ grid:{color:palette.grid}, ticks:{callback:v=>'$'+v} }, x:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => '$'+ctx.parsed.y.toFixed(2)+' per response' } } } }
+  });
+}
+
+function buildUplift(canvasId, rows){
+  return new Chart(document.getElementById(canvasId), {
+    type:'bar',
+    data:{ labels:rows.map(r=>r.label), datasets:[{ data:rows.map(r=>r.rate),
+      backgroundColor:[palette.offlineSoft, palette.online], borderRadius:6, barThickness:50 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      scales:{ x:{ grid:{color:palette.grid}, ticks:{callback:v=>v+'%'} }, y:{ grid:{display:false} } },
+      plugins:{ tooltip:{ callbacks:{ label: ctx => ctx.parsed.x+'% response rate' } } } }
+  });
+}
+
+function renderStreamCompareCards(){
+  const rows = [
+    { label:'Response Rate', off:(100*DATA.streams.Offline.responses/DATA.streams.Offline.targeted).toFixed(1)+'%', on:(100*DATA.streams.Online.responses/DATA.streams.Online.targeted).toFixed(1)+'%' },
+    { label:'Avg Gift', off:'$'+DATA.streams.Offline.avgGift.toFixed(2), on:'$'+DATA.streams.Online.avgGift.toFixed(2) },
+    { label:'Avg Days to Respond', off:DATA.streams.Offline.days+' days', on:DATA.streams.Online.days+' days' },
+  ];
+  const el = document.getElementById('streamCompareCards');
+  el.innerHTML = rows.map(r => `
+    <div class="card">
+      <div class="card-head"><span class="card-title">${r.label}</span></div>
+      <div style="display:flex; gap:10px; margin-top:8px;">
+        <div style="flex:1; background:var(--offline-soft); border-radius:8px; padding:10px;">
+          <div style="font-size:10.5px; font-weight:700; color:#9C3413;">OFFLINE</div>
+          <div style="font-family:'IBM Plex Mono',monospace; font-size:19px; font-weight:600; margin-top:4px;">${r.off}</div>
+        </div>
+        <div style="flex:1; background:var(--online-soft); border-radius:8px; padding:10px;">
+          <div style="font-size:10.5px; font-weight:700; color:#0F5A68;">ONLINE</div>
+          <div style="font-family:'IBM Plex Mono',monospace; font-size:19px; font-weight:600; margin-top:4px;">${r.on}</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderRoiTable(){
+  const rows = ['Offline','Online'].map(s => {
+    const d = DATA.streams[s];
+    const roi = ((d.revenue - d.cost) / d.cost).toFixed(1);
+    return { s, responses:d.responses, revenue:d.revenue, cost:d.cost, roi };
+  });
+  document.getElementById('roiTable').innerHTML = `
+    <tr><th>Stream</th><th>Responses</th><th>Revenue</th><th>Est. Cost</th><th>ROI</th></tr>
+    ${rows.map(r => `
+      <tr>
+        <td><b>${r.s}</b></td>
+        <td>${r.responses.toLocaleString()}</td>
+        <td>$${r.revenue.toLocaleString()}</td>
+        <td>$${r.cost.toLocaleString()}</td>
+        <td><span class="pill ${r.roi > 20 ? 'hi' : r.roi > 5 ? 'mid' : 'lo'}">${r.roi}×</span></td>
+      </tr>`).join('')}
+  `;
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+window.addEventListener('load', () => {
+  renderKpis();
+  if (!applyChartDefaults()) return;
+
+  charts.trend      = safe('revenue trend',      buildTrend);
+  charts.mix         = safe('stream mix',          buildStreamMix);
+  charts.funnelOff  = safe('offline funnel',      () => buildFunnel('chartFunnelOffline', DATA.funnelOffline.labels, DATA.funnelOffline.cumulative, palette.offline));
+  charts.liftOff     = safe('offline lift',         () => buildLift('chartLiftOffline', DATA.funnelOffline.labels, DATA.funnelOffline.cumulative, palette.offlineSoft));
+  charts.funnelOn   = safe('online funnel',       () => buildFunnel('chartFunnelOnline', DATA.funnelOnline.labels, DATA.funnelOnline.cumulative, palette.online));
+  charts.liftOn      = safe('online lift',          () => buildLift('chartLiftOnline', DATA.funnelOnline.labels, DATA.funnelOnline.cumulative, palette.onlineSoft));
+  safe('stream compare cards', renderStreamCompareCards);
+  charts.segment     = safe('segment performance', buildSegment);
+  charts.ask          = safe('ask tier performance', buildAsk);
+  charts.cost         = safe('cost per response',   buildCost);
+  safe('roi table', renderRoiTable);
+  charts.portal       = safe('portal uplift', () => buildUplift('chartPortal', DATA.portal));
+  charts.letter        = safe('eletter uplift', () => buildUplift('chartLetter', DATA.letter));
+});
+</script>
+</body>
+</html>

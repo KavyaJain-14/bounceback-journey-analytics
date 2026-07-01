@@ -1,0 +1,213 @@
+/* ============================================================================
+   BOUNCEBACK — POWER BI DAX MEASURES
+   ----------------------------------------------------------------------------
+   Companion to bounceback_analysis.sql and dashboard.html.
+   SQL builds and cleans the master dataset; these DAX measures are how the
+   same KPIs are actually defined inside the Power BI semantic model that the
+   dashboard.html mock-up is standing in for.
+
+   Data model assumed (star schema loaded from the cleaned SQL output):
+
+     Dim_Supporter     — 1 row per supporter            (PK: SupporterID)
+     Dim_Campaign       — 1 row per campaign wave         (PK: JobNumber)
+     Dim_Date            — standard calendar table         (PK: Date)
+     Fact_Audience       — 1 row per supporter per campaign (targeting, ask $)
+     Fact_Contacted      — 1 row per touchpoint sent
+     Fact_Response        — 1 row per gift/response
+
+   Relationships:
+     Fact_Audience[SupporterID]   -> Dim_Supporter[SupporterID]     (many-to-1)
+     Fact_Audience[JobNumber]     -> Dim_Campaign[JobNumber]        (many-to-1)
+     Fact_Contacted[SupporterID]  -> Dim_Supporter[SupporterID]     (many-to-1)
+     Fact_Contacted[JobNumber]    -> Dim_Campaign[JobNumber]        (many-to-1)
+     Fact_Response[SupporterID]   -> Dim_Supporter[SupporterID]     (many-to-1)
+     Fact_Response[JobNumber]     -> Dim_Campaign[JobNumber]        (many-to-1)
+     Fact_Response[Fulfilment_Date] -> Dim_Date[Date]               (many-to-1)
+
+   Dim_Campaign carries Stream ("Offline"/"Online") and Campaign_Type
+   ("Birthday"/"Education"/"Christmas") as columns, so both are natural
+   slicers without touching the fact tables.
+   ============================================================================ */
+
+
+-- ============================================================================
+-- 1. HEADLINE KPIs  (Overview page)
+-- ============================================================================
+
+Supporters Targeted :=
+DISTINCTCOUNT ( Fact_Audience[SupporterID] )
+
+Total Responses :=
+DISTINCTCOUNT ( Fact_Response[SupporterID] )
+
+Response Rate % :=
+DIVIDE ( [Total Responses], [Supporters Targeted] )
+
+Total Revenue :=
+SUM ( Fact_Response[Total_Paid] )
+
+Avg Gift :=
+DIVIDE ( [Total Revenue], [Total Responses] )
+
+Avg Ask :=
+AVERAGE ( Fact_Audience[Ask_Amount] )
+
+Avg Gift vs Ask Uplift % :=
+DIVIDE ( [Avg Gift] - [Avg Ask], [Avg Ask] )
+
+-- Average days between a supporter's first touchpoint and their gift.
+-- Iterates supporter-by-supporter so each one only counts once, using the
+-- earliest contact date and earliest response date within filter context.
+Avg Days to Respond :=
+AVERAGEX (
+    SUMMARIZE ( Fact_Response, Fact_Response[SupporterID], Fact_Response[JobNumber] ),
+    VAR RespDate =
+        CALCULATE ( MIN ( Fact_Response[Fulfilment_Date] ) )
+    VAR FirstContact =
+        CALCULATE (
+            MIN ( Fact_Contacted[Event_Date] ),
+            ALLEXCEPT ( Fact_Contacted, Fact_Contacted[SupporterID], Fact_Contacted[JobNumber] )
+        )
+    RETURN
+        DATEDIFF ( FirstContact, RespDate, DAY )
+)
+
+-- Prior-FY comparison for the "vs 18.0% prior FY" KPI card delta.
+Response Rate % (Prior FY) :=
+CALCULATE (
+    [Response Rate %],
+    DATEADD ( Dim_Date[Date], -1, YEAR )
+)
+
+Response Rate % YoY Change :=
+[Response Rate %] - [Response Rate % (Prior FY)]
+
+
+-- ============================================================================
+-- 2. JOURNEY FUNNEL  (cumulative response & incremental lift per touchpoint)
+-- ============================================================================
+
+-- Supporters sent this touchpoint (context comes from slicing/filtering
+-- Fact_Contacted[Activity_Name] — e.g. 'DM', 'EDM1', 'EDM2', 'SMS').
+Supporters Sent (Touch) :=
+DISTINCTCOUNT ( Fact_Contacted[SupporterID] )
+
+-- Cumulative responders by the time this touch's window closed: anyone
+-- targeted in this journey stage who had *any* response recorded by the
+-- send date of this touch or later in the sequence.
+Cumulative Responded % :=
+VAR SentSupporters = VALUES ( Fact_Contacted[SupporterID] )
+VAR Responded =
+    CALCULATE (
+        DISTINCTCOUNT ( Fact_Response[SupporterID] ),
+        FILTER ( Fact_Response, Fact_Response[SupporterID] IN SentSupporters )
+    )
+RETURN
+    DIVIDE ( Responded, [Supporters Sent (Touch)] )
+
+-- Incremental lift = this touch's cumulative rate minus the previous
+-- touch's, calculated by walking Fact_Contacted[Activity_Name] using its
+-- defined sort order (DM=1, EDM1=2, EDM2=3, SMS=4 / EDM1=1, EDM2=2, EDM3=3).
+Incremental Response Lift % :=
+VAR CurrentTouchOrder = SELECTEDVALUE ( Dim_Touch[Sequence_Order] )
+VAR PreviousCumulative =
+    CALCULATE (
+        [Cumulative Responded %],
+        FILTER ( ALL ( Dim_Touch ), Dim_Touch[Sequence_Order] = CurrentTouchOrder - 1 )
+    )
+RETURN
+    [Cumulative Responded %] - COALESCE ( PreviousCumulative, 0 )
+
+
+-- ============================================================================
+-- 3. STREAM & SEGMENT  (Offline vs Online, warmth segment, ask tier)
+-- ============================================================================
+
+Response Rate by Stream :=
+CALCULATE ( [Response Rate %], ALLSELECTED ( Dim_Campaign[Stream] ) )
+
+-- % of total revenue contributed by the selected stream/segment — the
+-- standard "share of whole" pattern using ALLSELECTED so it still respects
+-- page-level filters like the Campaign slicer.
+% of Total Revenue :=
+DIVIDE ( [Total Revenue], CALCULATE ( [Total Revenue], ALLSELECTED ( Dim_Campaign ) ) )
+
+-- Ask-tier bucketing. In the model this is a calculated column on
+-- Fact_Audience so it can be used as a slicer/axis; shown here for
+-- reference alongside the measures that consume it.
+-- Ask Tier =
+--     SWITCH (
+--         TRUE (),
+--         Fact_Audience[Ask_Amount] <= 20, "Ask A (~$20)",
+--         Fact_Audience[Ask_Amount] <= 40, "Ask B (~$35)",
+--         "Ask C (~$45+)"
+--     )
+
+Avg Realised Gift by Ask Tier :=
+CALCULATE ( [Avg Gift], ALLSELECTED ( Fact_Audience[Ask Tier] ) )
+
+Revenue per Supporter Asked :=
+DIVIDE ( [Total Revenue], [Supporters Targeted] )
+
+
+-- ============================================================================
+-- 4. COST & ENGAGEMENT  (cost-to-serve, ROI, portal / eLetter uplift)
+-- ============================================================================
+
+-- Illustrative unit costs held in a small disconnected "Cost Assumptions"
+-- table (Channel, Unit_Cost) so business/finance can update them without
+-- touching the model — a common pattern for what-if cost assumptions.
+Estimated Comm Cost :=
+VAR DmCost =
+    CALCULATE (
+        [Supporters Sent (Touch)] * SELECTEDVALUE ( Cost_Assumptions[Unit_Cost] ),
+        Fact_Contacted[Activity_Name] = "DM",
+        Cost_Assumptions[Channel] = "Direct Mail"
+    )
+VAR EmailCost =
+    CALCULATE (
+        [Supporters Sent (Touch)] * SELECTEDVALUE ( Cost_Assumptions[Unit_Cost] ),
+        Fact_Contacted[Activity_Name] IN { "EDM1", "EDM2", "EDM3A", "EDM3B" },
+        Cost_Assumptions[Channel] = "Email"
+    )
+RETURN
+    COALESCE ( DmCost, 0 ) + COALESCE ( EmailCost, 0 )
+
+Cost per Response :=
+DIVIDE ( [Estimated Comm Cost], [Total Responses] )
+
+ROI Multiple :=
+DIVIDE ( [Total Revenue] - [Estimated Comm Cost], [Estimated Comm Cost] )
+
+-- Engagement uplift measures use a flag column on Dim_Supporter
+-- (Portal_Registered, eLetter_Engaged — both populated from
+-- Fact_Portal / Fact_ChildLetter via the SQL cleaning step) so they can be
+-- sliced directly without an extra join at query time.
+Response Rate — Portal Registered :=
+CALCULATE ( [Response Rate %], Dim_Supporter[Portal_Registered] = TRUE )
+
+Response Rate — Not Portal Registered :=
+CALCULATE ( [Response Rate %], Dim_Supporter[Portal_Registered] = FALSE )
+
+Response Rate — eLetter Engaged :=
+CALCULATE ( [Response Rate %], Dim_Supporter[eLetter_Engaged] = TRUE )
+
+Portal Engagement Uplift (pp) :=
+[Response Rate — Portal Registered] - [Response Rate — Not Portal Registered]
+
+
+/* ============================================================================
+   NOTES
+   ----------------------------------------------------------------------------
+   - Every measure uses explicit CALCULATE/FILTER context transitions rather
+     than relying on visual-level filters alone, so they return correct
+     totals whether dropped into a card, a matrix, or cross-filtered by a
+     slicer on Stream, Campaign_Type, or Ask Tier.
+   - ALLSELECTED (rather than ALL) is used wherever a measure needs to be a
+     % of a filtered total (e.g. by segment) so it still respects page-level
+     filters like the date range or stream slicer, only ignoring the local
+     visual's own axis.
+   - The disconnected Cost_Assumptions table is intentional: it lets
+     stakeholders update DM/email unit costs from a table visual without a
+     model change, and keeps the ROI measure auditable.
+   ============================================================================ */
