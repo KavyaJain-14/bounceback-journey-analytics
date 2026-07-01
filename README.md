@@ -70,7 +70,7 @@ It includes working stream/campaign filter chips that cross-filter the KPI cards
 
 ## ▶️ How to view
 
-- **Dashboard**: download `dashboard.html` and open it in any browser, or enable GitHub Pages on this repo and link straight to it.
+- **Dashboard**: download `index.html` and open it in any browser, or enable GitHub Pages on this repo and link straight to it.
 - **SQL**: `bounceback_analysis.sql` runs on SQL Server (T-SQL syntax) and is commented section-by-section — schema → sample data → master view → analysis queries.
 - **DAX**: `bounceback_measures.dax` isn't runnable standalone (DAX only executes inside a Power BI/Analysis Services model) — paste individual measures into Power BI's measure editor against a model matching the table layout described in the file header, or read it as a reference for how each KPI is defined.
 
