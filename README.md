@@ -35,7 +35,7 @@ Six source systems were consolidated into one validated master dataset:
 
 ## 📊 Dashboard
 
-`dashboard.html` is a self-contained, interactive mock-up (HTML/CSS/Chart.js) of the Power BI report built for stakeholders, structured as four report pages:
+`index.html` is a self-contained, interactive mock-up (HTML/CSS/Chart.js) of the Power BI report built for stakeholders, structured as four report pages:
 
 1. **Overview** — headline KPIs, revenue trend, stream mix
 2. **Journey Funnel** — cumulative response and incremental lift at every touchpoint, offline and online
@@ -63,7 +63,7 @@ It includes working stream/campaign filter chips that cross-filter the KPI cards
 
 ```
 ├── README.md                 ← you are here
-├── dashboard.html             ← interactive mock dashboard (open in any browser)
+├── index.html             ← interactive mock dashboard (open in any browser)
 ├── bounceback_analysis.sql    ← schema, sample data, cleaning logic, analysis queries
 └── bounceback_measures.dax    ← Power BI DAX measures for every KPI on the dashboard
 ```
