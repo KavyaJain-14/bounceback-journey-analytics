@@ -1,7 +1,7 @@
 /* ============================================================================
    SPONSOR RE-ENGAGEMENT ("BOUNCEBACK") JOURNEY ANALYSIS
    ----------------------------------------------------------------------------
-   Author   : [Your Name]
+   Author   : Kavya Jain
    Context  : Portfolio recreation of a nonprofit CRM analytics project
               (child-sponsorship "bounceback" reply/gift program). Table
               structure, flags and logic mirror a real 6-source-system
