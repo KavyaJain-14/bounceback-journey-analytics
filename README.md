@@ -6,7 +6,7 @@ A data analytics case study recreating a real nonprofit CRM project: analysing t
 
 ---
 
-## 🎯 Business problem
+## Business problem
 
 The program runs two parallel journeys and needs to know if they're working:
 
@@ -18,7 +18,7 @@ The program runs two parallel journeys and needs to know if they're working:
 
 Goal: identify the journey and ask configuration that produces the **highest engagement and ROI**.
 
-## 🗂️ Data model
+## Data model
 
 Six source systems were consolidated into one validated master dataset:
 
@@ -33,7 +33,7 @@ Six source systems were consolidated into one validated master dataset:
 
 `bounceback_analysis.sql` builds these as tables, then a `vw_Bounceback_Master` view joins and cleans them — standardising inconsistent Y/N/blank flags, casting mismatched date formats, and resolving supporters that don't appear in every source — into one analysis-ready dataset.
 
-## 📊 Dashboard
+## Dashboard
 
 `index.html` is a self-contained, interactive mock-up (HTML/CSS/Chart.js) of the Power BI report built for stakeholders, structured as four report pages:
 
@@ -52,13 +52,13 @@ It includes working stream/campaign filter chips that cross-filter the KPI cards
 - **Engagement signals predict response**: supporters registered on the self-service portal or actively exchanging eLetters with their sponsored child respond at roughly 1.8–2× the base rate — a candidate segment for a lighter, lower-cost journey.
 - **Email is dramatically cheaper per response** than direct mail once print and postage are factored in, even though DM still drives more absolute volume.
 
-## 🛠️ Approach & tools
+## Approach & tools
 
 - **SQL** (T-SQL): schema design, joining and cleaning six source extracts into one master view, and all KPI/aggregation queries behind the dashboard
 - **DAX** (`bounceback_measures.dax`): the Power BI semantic-model layer — response rate, cumulative/incremental journey funnel, segment and ask-tier performance, cost-per-response and ROI, and portal/eLetter engagement uplift, all written as measures against a star-schema model (see the header of that file for the assumed table/relationship layout)
 - **Power BI**: original stakeholder-facing dashboard (recreated here in HTML/Chart.js for GitHub portability)
 
-## 📁 Repo contents
+## Repo contents
 
 ```
 ├── README.md                 ← you are here
@@ -67,7 +67,7 @@ It includes working stream/campaign filter chips that cross-filter the KPI cards
 └── bounceback_measures.dax    ← Power BI DAX measures for every KPI on the dashboard
 ```
 
-## ▶️ How to view
+## How to view
 
 - **Dashboard**: download `index.html` and open it in any browser, or enable GitHub Pages on this repo and link straight to it.
 - **SQL**: `bounceback_analysis.sql` runs on SQL Server (T-SQL syntax) and is commented section-by-section — schema → sample data → master view → analysis queries.
