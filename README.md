@@ -56,7 +56,6 @@ It includes working stream/campaign filter chips that cross-filter the KPI cards
 
 - **SQL** (T-SQL): schema design, joining and cleaning six source extracts into one master view, and all KPI/aggregation queries behind the dashboard
 - **DAX** (`bounceback_measures.dax`): the Power BI semantic-model layer — response rate, cumulative/incremental journey funnel, segment and ask-tier performance, cost-per-response and ROI, and portal/eLetter engagement uplift, all written as measures against a star-schema model (see the header of that file for the assumed table/relationship layout)
-- **Python (pandas / scipy)**: profiling and validating the cleaned extract, and running t-tests, chi-square, and ANOVA to confirm which segment/ask-tier differences were statistically significant before reporting them
 - **Power BI**: original stakeholder-facing dashboard (recreated here in HTML/Chart.js for GitHub portability)
 
 ## 📁 Repo contents
