@@ -2,7 +2,7 @@
 
 A data analytics case study recreating a real nonprofit CRM project: analysing the **"bounceback" journey** — the multi-touch email/mail/SMS sequence a child-sponsorship charity runs to get supporters to send a birthday card, gift, or donation back to their sponsored child.
 
-> **Note on the data:** this repo is a portfolio recreation. Table structure, business logic, and KPI definitions mirror a real 6-source-system donor-marketing project I worked on; the organisation name and all data/figures here are **synthetic and anonymised** to protect the original employer's confidential data.
+> **Note on the data:** this repo is a portfolio recreation. Table structure, business logic, and KPI definitions mirror a real 6-source-system donor-marketing project I worked on; the organisation name and all data/figures here are **anonymised** to protect the original employer's confidential data.
 
 ---
 
